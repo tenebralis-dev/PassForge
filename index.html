@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PassForge · 安全密码生成器</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link
+        href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap"
+        rel="stylesheet">
+    <style>
+        *,
+        *::before,
+        *::after {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        :root {
+            --accent: #6366f1;
+            --accent-light: #818cf8;
+            --accent-glow: rgba(99, 102, 241, 0.35);
+            --success: #22c55e;
+            --warn: #f59e0b;
+            --danger: #ef4444;
+            --bg-deep: #0f0f1a;
+            --bg-card: rgba(255, 255, 255, 0.05);
+            --bg-card-hover: rgba(255, 255, 255, 0.08);
+            --bg-input: rgba(255, 255, 255, 0.06);
+            --border: rgba(255, 255, 255, 0.08);
+            --border-hover: rgba(255, 255, 255, 0.15);
+            --text: #f0f0f5;
+            --text-muted: #9ca3af;
+            --text-dim: #6b7280;
+            --radius: 16px;
+            --radius-sm: 10px;
+        }
+
+        body {
+            font-family: 'Inter', system-ui, -apple-system, sans-serif;
+            background: var(--bg-deep);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            overflow: hidden;
+            position: relative;
+        }
+
+        /* ===== Animated background blobs ===== */
+        .bg-blob {
+            position: fixed;
+            border-radius: 50%;
+            filter: blur(100px);
+            opacity: 0.4;
+            animation: float 20s ease-in-out infinite alternate;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .bg-blob.one {
+            width: 500px;
+            height: 500px;
+            background: #6366f1;
+            top: -10%;
+            left: -10%;
+            animation-duration: 18s;
+        }
+
+        .bg-blob.two {
+            width: 400px;
+            height: 400px;
+            background: #ec4899;
+            bottom: -10%;
+            right: -10%;
+            animation-duration: 22s;
+            animation-delay: -5s;
+        }
+
+        .bg-blob.three {
+            width: 350px;
+            height: 350px;
+            background: #06b6d4;
+            top: 50%;
+            left: 60%;
+            animation-duration: 25s;
+            animation-delay: -10s;
+        }
+
+        @keyframes float {
+            0% {
+                transform: translate(0, 0) scale(1);
+            }
+
+            33% {
+                transform: translate(30px, -40px) scale(1.05);
+            }
+
+            66% {
+                transform: translate(-20px, 20px) scale(0.95);
+            }
+
+            100% {
+                transform: translate(10px, -10px) scale(1.02);
+            }
+        }
+
+        /* ===== Card ===== */
+        .card {
+            position: relative;
+            z-index: 1;
+            width: 100%;
+            max-width: 460px;
+            margin: 1rem;
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: var(--radius);
+            backdrop-filter: blur(40px) saturate(1.6);
+            -webkit-backdrop-filter: blur(40px) saturate(1.6);
+            box-shadow: 0 25px 60px -12px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+            padding: 2rem;
+            animation: card-in 0.6s cubic-bezier(.22, 1, .36, 1) both;
+        }
+
+        @keyframes card-in {
+            from {
+                opacity: 0;
+                transform: translateY(30px) scale(0.97);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+
+        /* ===== Header ===== */
+        .header {
+            text-align: center;
+            margin-bottom: 1.75rem;
+        }
+
+        .header .logo {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            font-size: 1.35rem;
+            font-weight: 800;
+            letter-spacing: -0.02em;
+        }
+
+        .header .logo .icon {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 36px;
+            height: 36px;
+            background: linear-gradient(135deg, var(--accent), #a78bfa);
+            border-radius: 10px;
+            font-size: 1.1rem;
+        }
+
+        .header .subtitle {
+            color: var(--text-muted);
+            font-size: 0.82rem;
+            margin-top: 0.3rem;
+        }
+
+        /* ===== Password display ===== */
+        .password-box {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 1.1rem 1rem;
+            margin-bottom: 0.5rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            min-height: 62px;
+            transition: border-color 0.3s, box-shadow 0.3s;
+            cursor: pointer;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .password-box:hover {
+            border-color: var(--border-hover);
+        }
+
+        .password-box.copied::after {
+            content: '已复制到剪切板 ✓';
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(34, 197, 94, 0.15);
+            backdrop-filter: blur(4px);
+            color: var(--success);
+            font-weight: 600;
+            font-size: 0.9rem;
+            animation: copied-fade 1.2s ease forwards;
+        }
+
+        @keyframes copied-fade {
+
+            0%,
+            60% {
+                opacity: 1;
+            }
+
+            100% {
+                opacity: 0;
+                pointer-events: none;
+            }
+        }
+
+        #passwordOutput {
+            font-family: 'JetBrains Mono', 'Courier New', monospace;
+            font-size: 1.3rem;
+            font-weight: 700;
+            letter-spacing: 2.5px;
+            word-break: break-all;
+            text-align: center;
+            line-height: 1.5;
+            user-select: all;
+        }
+
+        /* ===== Strength bar ===== */
+        .strength-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            margin-bottom: 1.5rem;
+            font-size: 0.78rem;
+            color: var(--text-muted);
+        }
+
+        .strength-bar-track {
+            flex: 1;
+            height: 4px;
+            background: rgba(255, 255, 255, 0.08);
+            border-radius: 4px;
+            margin: 0 0.75rem;
+            overflow: hidden;
+        }
+
+        .strength-bar-fill {
+            height: 100%;
+            border-radius: 4px;
+            transition: width 0.4s ease, background 0.4s ease;
+        }
+
+        /* ===== Controls ===== */
+        .controls-section {
+            display: flex;
+            flex-direction: column;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .slider-group label {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 0.85rem;
+            font-weight: 500;
+            margin-bottom: 0.4rem;
+        }
+
+        .slider-group label span.length-val {
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            padding: 0.15rem 0.55rem;
+            border-radius: 6px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            font-weight: 700;
+            min-width: 2.2rem;
+            text-align: center;
+        }
+
+        /* ---- Range slider custom ---- */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 6px;
+            background: rgba(255, 255, 255, 0.08);
+            outline: none;
+            cursor: pointer;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent-light);
+            box-shadow: 0 0 10px var(--accent-glow);
+            border: 2px solid var(--bg-deep);
+            cursor: pointer;
+            transition: transform 0.15s ease, box-shadow 0.15s ease;
+        }
+
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+            box-shadow: 0 0 16px var(--accent-glow);
+        }
+
+        input[type="range"]::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: var(--accent-light);
+            box-shadow: 0 0 10px var(--accent-glow);
+            border: 2px solid var(--bg-deep);
+            cursor: pointer;
+        }
+
+        /* ---- Toggle switches ---- */
+        .toggles-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 0.6rem;
+        }
+
+        .toggle-item {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: var(--bg-input);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            padding: 0.6rem 0.75rem;
+            transition: border-color 0.2s, background 0.2s;
+            cursor: pointer;
+        }
+
+        .toggle-item:hover {
+            border-color: var(--border-hover);
+            background: var(--bg-card-hover);
+        }
+
+        .toggle-item .toggle-label {
+            font-size: 0.8rem;
+            font-weight: 500;
+        }
+
+        .toggle-item .toggle-chars {
+            font-size: 0.65rem;
+            color: var(--text-dim);
+            margin-top: 1px;
+        }
+
+        /* iOS-style toggle switch */
+        .switch {
+            position: relative;
+            width: 40px;
+            height: 22px;
+            flex-shrink: 0;
+            margin-left: 0.5rem;
+        }
+
+        .switch input {
+            opacity: 0;
+            width: 0;
+            height: 0;
+        }
+
+        .switch .slider {
+            position: absolute;
+            cursor: pointer;
+            inset: 0;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 22px;
+            transition: background 0.25s;
+        }
+
+        .switch .slider::before {
+            content: '';
+            position: absolute;
+            width: 16px;
+            height: 16px;
+            left: 3px;
+            bottom: 3px;
+            background: #fff;
+            border-radius: 50%;
+            transition: transform 0.25s cubic-bezier(.4, .0, .2, 1);
+        }
+
+        .switch input:checked+.slider {
+            background: var(--accent);
+        }
+
+        .switch input:checked+.slider::before {
+            transform: translateX(18px);
+        }
+
+        /* ===== Action buttons ===== */
+        .actions {
+            display: flex;
+            gap: 0.6rem;
+        }
+
+        .btn {
+            flex: 1;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 0.4rem;
+            padding: 0.75rem 1rem;
+            border: none;
+            border-radius: var(--radius-sm);
+            font-family: 'Inter', sans-serif;
+            font-size: 0.88rem;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, rgba(255, 255, 255, 0.12), transparent);
+            opacity: 0;
+            transition: opacity 0.2s;
+        }
+
+        .btn:hover::before {
+            opacity: 1;
+        }
+
+        .btn:active {
+            transform: scale(0.97);
+        }
+
+        .btn-generate {
+            background: rgba(255, 255, 255, 0.08);
+            border: 1px solid var(--border);
+            color: var(--text);
+        }
+
+        .btn-generate:hover {
+            border-color: var(--border-hover);
+            background: rgba(255, 255, 255, 0.12);
+        }
+
+        .btn-copy {
+            background: linear-gradient(135deg, var(--accent), #8b5cf6);
+            color: #fff;
+            box-shadow: 0 4px 15px var(--accent-glow);
+        }
+
+        .btn-copy:hover {
+            box-shadow: 0 6px 24px var(--accent-glow);
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- Background blobs -->
+    <div class="bg-blob one"></div>
+    <div class="bg-blob two"></div>
+    <div class="bg-blob three"></div>
+
+    <div class="card">
+        <!-- Header -->
+        <div class="header">
+            <div class="logo">
+                <span class="icon">🔐</span>
+                PassForge
+            </div>
+            <div class="subtitle">密码学安全 · 本地离线生成</div>
+        </div>
+
+        <!-- Password display -->
+        <div class="password-box" id="passwordBox" title="点击复制">
+            <div id="passwordOutput"></div>
+        </div>
+
+        <!-- Strength bar -->
+        <div class="strength-row">
+            <span>强度</span>
+            <div class="strength-bar-track">
+                <div class="strength-bar-fill" id="strengthFill"></div>
+            </div>
+            <span id="strengthLabel">—</span>
+        </div>
+
+        <!-- Controls -->
+        <div class="controls-section">
+            <!-- Length slider -->
+            <div class="slider-group">
+                <label>
+                    <span>密码长度</span>
+                    <span class="length-val" id="lengthValue">16</span>
+                </label>
+                <input type="range" id="lengthSlider" min="4" max="64" value="16">
+            </div>
+
+            <!-- Character toggles -->
+            <div class="toggles-grid">
+                <label class="toggle-item">
+                    <div>
+                        <div class="toggle-label">大写字母</div>
+                        <div class="toggle-chars">A – Z</div>
+                    </div>
+                    <div class="switch">
+                        <input type="checkbox" id="useUpper" checked>
+                        <span class="slider"></span>
+                    </div>
+                </label>
+                <label class="toggle-item">
+                    <div>
+                        <div class="toggle-label">小写字母</div>
+                        <div class="toggle-chars">a – z</div>
+                    </div>
+                    <div class="switch">
+                        <input type="checkbox" id="useLower" checked>
+                        <span class="slider"></span>
+                    </div>
+                </label>
+                <label class="toggle-item">
+                    <div>
+                        <div class="toggle-label">数字</div>
+                        <div class="toggle-chars">0 – 9</div>
+                    </div>
+                    <div class="switch">
+                        <input type="checkbox" id="useNumbers" checked>
+                        <span class="slider"></span>
+                    </div>
+                </label>
+                <label class="toggle-item">
+                    <div>
+                        <div class="toggle-label">特殊符号</div>
+                        <div class="toggle-chars">!@#$%…</div>
+                    </div>
+                    <div class="switch">
+                        <input type="checkbox" id="useSymbols" checked>
+                        <span class="slider"></span>
+                    </div>
+                </label>
+            </div>
+        </div>
+
+        <!-- Actions -->
+        <div class="actions">
+            <button class="btn btn-generate" id="regenerateBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M21.5 2v6h-6" />
+                    <path d="M2.5 22v-6h6" />
+                    <path d="M2.5 12a10 10 0 0 1 16.4-5.8L21.5 8" />
+                    <path d="M21.5 12a10 10 0 0 1-16.4 5.8L2.5 16" />
+                </svg>
+                重新生成
+            </button>
+            <button class="btn btn-copy" id="copyBtn">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"
+                    stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="9" y="9" width="13" height="13" rx="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                复制密码
+            </button>
+        </div>
+
+
+    </div>
+
+    <script>
+        const CHAR_SETS = {
+            upper: 'ABCDEFGHIJKLMNOPQRSTUVWXYZ',
+            lower: 'abcdefghijklmnopqrstuvwxyz',
+            numbers: '0123456789',
+            symbols: '!@#$%^&*()_+-=[]{}|;:,.<>?'
+        };
+
+
+
+        // ============================================================
+        //  核心安全组件 1：消除 Modulo Bias 的 CSPRNG 随机整数
+        // ============================================================
+        function getSecureRandomInt(max) {
+            if (max <= 1) return 0;
+            const randBytes = new Uint32Array(1);
+            const maxUint32 = 4294967296; // 2^32
+            const limit = maxUint32 - (maxUint32 % max);
+            while (true) {
+                window.crypto.getRandomValues(randBytes);
+                if (randBytes[0] < limit) return randBytes[0] % max;
+            }
+        }
+
+        // ============================================================
+        //  核心安全组件 2：Fisher-Yates 密码学安全洗牌
+        // ============================================================
+        function secureShuffle(arr) {
+            for (let i = arr.length - 1; i > 0; i--) {
+                const j = getSecureRandomInt(i + 1);
+                [arr[i], arr[j]] = [arr[j], arr[i]];
+            }
+            return arr;
+        }
+
+        // ============================================================
+        //  密码强度评估（bit 熵值简化版）
+        // ============================================================
+        function evaluateStrength(length, poolSize) {
+            const entropy = length * Math.log2(poolSize);
+            if (entropy < 36) return { label: '极弱', pct: 15, color: var_danger() };
+            if (entropy < 60) return { label: '较弱', pct: 35, color: var_warn() };
+            if (entropy < 80) return { label: '中等', pct: 55, color: var_warn() };
+            if (entropy < 100) return { label: '强', pct: 75, color: var_success() };
+            if (entropy < 128) return { label: '很强', pct: 90, color: var_success() };
+            return { label: '极强', pct: 100, color: '#6366f1' };
+        }
+        function var_danger() { return '#ef4444'; }
+        function var_warn() { return '#f59e0b'; }
+        function var_success() { return '#22c55e'; }
+
+        // ============================================================
+        //  主生成逻辑
+        // ============================================================
+        function generatePassword() {
+            const length = parseInt(document.getElementById('lengthSlider').value, 10);
+            const useUpper = document.getElementById('useUpper').checked;
+            const useLower = document.getElementById('useLower').checked;
+            const useNumbers = document.getElementById('useNumbers').checked;
+            const useSymbols = document.getElementById('useSymbols').checked;
+
+            const activeSets = [];
+            if (useUpper) activeSets.push(CHAR_SETS.upper);
+            if (useLower) activeSets.push(CHAR_SETS.lower);
+            if (useNumbers) activeSets.push(CHAR_SETS.numbers);
+            if (useSymbols) activeSets.push(CHAR_SETS.symbols);
+
+            if (activeSets.length === 0) {
+                document.getElementById('passwordOutput').innerText = '请至少选择一种字符';
+                updateStrengthBar(0, 0);
+                return;
+            }
+
+            const combinedChars = activeSets.join('');
+            let passwordArray = [];
+
+            // 约束满足：每种勾选的类别至少包含一个字符
+            for (const charset of activeSets) {
+                passwordArray.push(charset[getSecureRandomInt(charset.length)]);
+            }
+            // 补齐剩余长度
+            const remaining = Math.max(0, length - passwordArray.length);
+            for (let i = 0; i < remaining; i++) {
+                passwordArray.push(combinedChars[getSecureRandomInt(combinedChars.length)]);
+            }
+            // 安全洗牌
+            passwordArray = secureShuffle(passwordArray);
+            // 截断（保险）
+            if (passwordArray.length > length) passwordArray = passwordArray.slice(0, length);
+
+            const password = passwordArray.join('');
+            document.getElementById('passwordOutput').innerText = password;
+            updateStrengthBar(length, combinedChars.length);
+
+        }
+
+        function updateStrengthBar(length, poolSize) {
+            const fill = document.getElementById('strengthFill');
+            const label = document.getElementById('strengthLabel');
+            if (poolSize === 0) {
+                fill.style.width = '0%';
+                label.innerText = '—';
+                return;
+            }
+            const s = evaluateStrength(length, poolSize);
+            fill.style.width = s.pct + '%';
+            fill.style.background = s.color;
+            label.innerText = s.label;
+            label.style.color = s.color;
+        }
+
+        // ============================================================
+        //  历史记录（仅内存，关闭页面即清除）
+        // ============================================================
+        function addToHistory(pwd) {
+            passwordHistory.unshift(pwd);
+            if (passwordHistory.length > 5) passwordHistory.pop();
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const list = document.getElementById('historyList');
+            if (passwordHistory.length === 0) {
+                list.innerHTML = '<div class="history-empty">暂无记录</div>';
+                return;
+            }
+            list.innerHTML = passwordHistory.map(pwd => `
+            <div class="history-item" onclick="copyText('${pwd.replace(/'/g, "\\'")}', this)">
+                <span class="pwd-text">${pwd}</span>
+                <span class="copy-icon">📋</span>
+            </div>
+        `).join('');
+        }
+
+        // ============================================================
+        //  复制逻辑
+        // ============================================================
+        function copyPassword() {
+            const pwd = document.getElementById('passwordOutput').innerText;
+            if (!pwd || pwd === '请至少选择一种字符') return;
+            copyText(pwd);
+
+            const box = document.getElementById('passwordBox');
+            box.classList.add('copied');
+            setTimeout(() => box.classList.remove('copied'), 1300);
+        }
+
+        function copyText(text, el) {
+            navigator.clipboard.writeText(text).then(() => {
+                if (el) {
+                    el.style.background = 'rgba(34,197,94,0.12)';
+                    setTimeout(() => el.style.background = '', 600);
+                }
+            }).catch(err => console.error('复制失败', err));
+        }
+
+        // ============================================================
+        //  事件绑定
+        // ============================================================
+        window.addEventListener('DOMContentLoaded', () => {
+            const slider = document.getElementById('lengthSlider');
+            slider.addEventListener('input', e => {
+                document.getElementById('lengthValue').innerText = e.target.value;
+                generatePassword();
+            });
+
+            document.querySelectorAll('.switch input').forEach(cb => {
+                cb.addEventListener('change', generatePassword);
+            });
+
+            document.getElementById('regenerateBtn').addEventListener('click', generatePassword);
+            document.getElementById('copyBtn').addEventListener('click', copyPassword);
+            document.getElementById('passwordBox').addEventListener('click', copyPassword);
+
+            generatePassword();
+        });
+    </script>
+
+</body>
+
+</html>
