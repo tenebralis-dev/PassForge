@@ -2,6 +2,8 @@
 
 **密码学安全的离线密码生成器** — 单文件、零依赖、无需安装。
 
+### 👉 [在线体验 Live Demo](https://tenebralis-dev.github.io/PassForge/)
+
 <p align="center">
   <img src="https://img.shields.io/badge/License-MIT-blue.svg" alt="MIT License">
   <img src="https://img.shields.io/badge/Zero-Dependencies-green.svg" alt="Zero Dependencies">
